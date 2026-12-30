@@ -1,0 +1,1741 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>괴담 기록 데이터베이스</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    .hidden { display: none !important; }
+    .flex-modal { display: flex !important; }
+
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .wiki-heading {
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 0.45rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .wiki-table { border-collapse: collapse; }
+    .wiki-table th, .wiki-table td { border: 1px solid #cbd5e1; }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    #sidebar { transition: transform 0.2s ease-out; }
+    #sidebar.drawer-closed { transform: translateX(-100%); }
+    #sidebar.drawer-open { transform: translateX(0); }
+    @media (min-width: 1024px) {
+      #sidebar { transform: translateX(0) !important; }
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-modal { animation: modalFadeIn 0.16s ease-out forwards; }
+  </style>
+</head>
+<body class="flex flex-col w-full min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="w-full h-14 bg-white border-b border-slate-300 sticky top-0 z-30 shadow-sm shrink-0">
+    <div class="w-full h-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <!-- 좌측: 모바일 드로어 버튼 + 로고 -->
+      <div class="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          id="btn-mobile-drawer"
+          aria-label="괴담 목록 열기"
+          class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shrink-0"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+
+        <button type="button" data-nav="list" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+          <div class="w-8 h-8 rounded bg-[#1E3A8A] text-white flex items-center justify-center font-mono-code font-bold text-sm shrink-0 group-hover:bg-[#2563EB] transition-colors">
+            Q
+          </div>
+          <div class="truncate">
+            <div class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-none truncate group-hover:text-[#1E3A8A] transition-colors">
+              괴담 기록 데이터베이스
+            </div>
+            <div class="hidden sm:block text-[10px] text-slate-500 font-medium mt-0.5 tracking-wide truncate">
+              Qterw 문서 분류 및 탐사 기록 보관소
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- 중앙: PC 네비게이션 -->
+      <nav class="hidden md:flex items-center gap-1.5">
+        <button type="button" data-nav="list" id="nav-list" class="px-3 py-1.5 rounded text-sm font-medium transition-colors text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+          괴담 목록
+        </button>
+        <button type="button" data-nav="logs" id="nav-logs" class="px-3 py-1.5 rounded text-sm font-medium transition-colors text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+          탐사기록
+        </button>
+        <button type="button" id="btn-nav-new-anomaly" class="hidden px-3 py-1.5 rounded text-sm font-semibold bg-[#2563EB] text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap">
+          + 괴담 등록
+        </button>
+        <button type="button" id="btn-nav-new-log" class="hidden px-3 py-1.5 rounded text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-slate-900 transition-colors whitespace-nowrap">
+          + 탐사기록 작성
+        </button>
+      </nav>
+
+      <!-- 우측: 권한 배지 + 로그인/로그아웃 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <span id="auth-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap">
+          비로그인
+        </span>
+        <button type="button" id="btn-auth" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap">
+          로그인
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 모바일 전용 서브 탭 바 -->
+  <div class="md:hidden w-full bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto custom-scroll shrink-0">
+    <button type="button" data-nav="list" id="m-nav-list" class="px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap border transition-colors">
+      괴담 목록
+    </button>
+    <button type="button" data-nav="logs" id="m-nav-logs" class="px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap border transition-colors">
+      탐사기록
+    </button>
+    <button type="button" id="btn-m-new-anomaly" class="hidden px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap bg-[#2563EB] text-white">
+      + 괴담 등록
+    </button>
+    <button type="button" id="btn-m-new-log" class="hidden px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap bg-[#1E3A8A] text-white">
+      + 탐사기록
+    </button>
+    <span id="m-auth-badge" class="ml-auto inline-flex items-center px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap">
+      비로그인
+    </span>
+  </div>
+
+  <!-- 풀스크린 2단 레이아웃 -->
+  <div class="flex flex-1 w-full min-h-0 relative">
+    <div id="drawer-backdrop" class="hidden lg:hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px]"></div>
+
+    <!-- 좌측 사이드바 (PC 300px 고정, 모바일 슬라이드 드로어) -->
+    <aside
+      id="sidebar"
+      class="drawer-closed fixed lg:sticky top-0 lg:top-14 left-0 z-50 lg:z-10 h-screen lg:h-[calc(100vh-3.5rem)] w-[290px] sm:w-[300px] shrink-0 bg-white border-r border-slate-300 flex flex-col"
+    >
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div>
+          <div class="text-xs font-bold text-[#1E3A8A] tracking-wide uppercase">Qterw 문서 색인</div>
+          <div id="sidebar-count" class="text-[11px] text-slate-500 mt-0.5">총 0개 문서 · 탐사 0건</div>
+        </div>
+        <button
+          type="button"
+          id="btn-close-drawer"
+          class="lg:hidden w-8 h-8 flex items-center justify-center rounded text-slate-500 hover:bg-slate-200 text-xl leading-none"
+          aria-label="목록 닫기"
+        >&times;</button>
+      </div>
+
+      <div class="p-3 border-b border-slate-200 space-y-2.5 bg-white shrink-0">
+        <input
+          type="text"
+          id="sidebar-search"
+          placeholder="식별코드, 괴담 이름 검색..."
+          class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+        />
+        <div id="sidebar-grade-tabs" class="flex flex-wrap gap-1"></div>
+      </div>
+
+      <div id="sidebar-list" class="flex-1 overflow-y-auto custom-scroll divide-y divide-slate-100"></div>
+
+      <div id="sidebar-footer-actions" class="hidden p-3 border-t border-slate-200 bg-slate-50 grid grid-cols-2 gap-2 shrink-0">
+        <button type="button" id="btn-sb-new-anomaly" class="w-full py-2 rounded text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1E3A8A]">
+          + 괴담 등록
+        </button>
+        <button type="button" id="btn-sb-new-log" class="w-full py-2 rounded text-xs font-semibold bg-[#1E3A8A] text-white hover:bg-slate-900">
+          + 탐사기록
+        </button>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 본문 -->
+    <main class="flex-1 min-w-0 w-full flex flex-col bg-[#F8FAFC]">
+      <div id="app-view" class="flex-1 w-full p-3 sm:p-5 lg:p-8"></div>
+
+      <footer class="w-full bg-white border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div class="font-medium text-slate-600">괴담 기록 데이터베이스</div>
+        <div class="text-slate-400">모든 문서와 기록은 창작물입니다.</div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[70] flex flex-col items-end gap-2 pointer-events-none"></div>
+
+  <!-- 로그인 / 계정 생성 모달 -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
+    <div class="bg-white border border-slate-300 rounded-lg shadow-xl max-w-md w-full overflow-hidden animate-modal">
+      <div class="px-5 pt-5 pb-3 border-b border-slate-200 flex items-start justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">계정 인증</h2>
+          <p class="text-xs text-slate-500 mt-0.5">아이디로 로그인하거나 초대코드로 계정을 생성하세요.</p>
+        </div>
+        <button type="button" id="btn-close-auth-x" class="text-slate-400 hover:text-slate-700 text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50 text-sm font-semibold">
+        <button type="button" id="tab-login" class="py-2.5 text-center border-b-2 border-[#1E3A8A] text-[#1E3A8A] bg-white">
+          로그인
+        </button>
+        <button type="button" id="tab-signup" class="py-2.5 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+          계정 생성 (초대코드)
+        </button>
+      </div>
+
+      <!-- 1) 로그인 폼 -->
+      <form id="login-form" class="p-5 space-y-4">
+        <div>
+          <label for="login-username" class="block text-sm font-semibold text-slate-700 mb-1">아이디</label>
+          <input
+            type="text"
+            id="login-username"
+            required
+            autocomplete="username"
+            placeholder="아이디 입력"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          />
+        </div>
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-slate-700 mb-1">비밀번호</label>
+          <input
+            type="password"
+            id="login-password"
+            required
+            autocomplete="current-password"
+            placeholder="비밀번호 입력"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          />
+        </div>
+        <p id="login-error" class="text-xs text-red-600 font-medium hidden"></p>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" id="btn-cancel-auth-login" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">
+            취소
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-[#2563EB]">
+            로그인
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 text-[11px] text-slate-500 space-y-1">
+          <div class="font-semibold text-slate-700">베타 초대코드 안내</div>
+          <div id="beta-quota-text">• 사내 직원 베타 코드: <code class="font-mono-code bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">QTERW-BETA</code> (남은 인원 5/5)</div>
+          <div>• 계정 생성은 상단 <strong>계정 생성 (초대코드)</strong> 탭에서 진행하세요.</div>
+        </div>
+      </form>
+
+      <!-- 2) 계정 생성 (초대코드) -->
+      <div id="signup-panel" class="hidden p-5 space-y-4">
+        <form id="invite-verify-form" class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#1E3A8A] uppercase tracking-wide">1단계 · 초대코드 확인</span>
+            <span id="signup-quota-badge" class="text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded bg-blue-50 text-[#1E3A8A] border border-blue-200">
+              BETA 5/5 남음
+            </span>
+          </div>
+          <div>
+            <label for="invite-code-input" class="block text-sm font-semibold text-slate-700 mb-1">초대코드</label>
+            <input
+              type="text"
+              id="invite-code-input"
+              required
+              autocomplete="off"
+              placeholder="초대코드 입력"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded text-sm font-mono-code uppercase focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            />
+          </div>
+          <p id="invite-error" class="text-xs text-red-600 font-medium hidden"></p>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btn-cancel-auth-invite" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">
+              취소
+            </button>
+            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-[#2563EB] text-white hover:bg-[#1E3A8A]">
+              코드 확인
+            </button>
+          </div>
+        </form>
+
+        <form id="signup-form" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded px-3 py-2 text-xs">
+            <span class="font-semibold text-[#1E3A8A]">
+              인증됨 · <span id="verified-role-label">사내 직원</span>
+            </span>
+            <button type="button" id="btn-reset-invite" class="text-slate-600 underline hover:text-slate-900">코드 변경</button>
+          </div>
+          <div>
+            <label for="signup-username" class="block text-sm font-semibold text-slate-700 mb-1">아이디</label>
+            <input
+              type="text"
+              id="signup-username"
+              required
+              minlength="2"
+              maxlength="24"
+              autocomplete="username"
+              placeholder="사용할 아이디 입력"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            />
+          </div>
+          <div>
+            <label for="signup-password" class="block text-sm font-semibold text-slate-700 mb-1">비밀번호</label>
+            <input
+              type="password"
+              id="signup-password"
+              required
+              minlength="4"
+              autocomplete="new-password"
+              placeholder="비밀번호 입력 (4자 이상)"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            />
+          </div>
+          <p id="signup-error" class="text-xs text-red-600 font-medium hidden"></p>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btn-cancel-auth-signup" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">
+              취소
+            </button>
+            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-[#2563EB]">
+              계정 생성 및 로그인
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 커스텀 모달 -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
+    <div class="bg-white border border-slate-300 rounded-lg shadow-xl max-w-md w-full p-5 sm:p-6 animate-modal">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-2">삭제 확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed mb-5"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="btn-confirm-cancel" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">
+          취소
+        </button>
+        <button type="button" id="btn-confirm-ok" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-red-600 text-white hover:bg-red-700">
+          삭제하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      'use strict';
+
+      /***********************************************************************
+       * 1. 상수 및 스토리지 키 (v6 · 초기 데이터 완전 빈 상태)
+       ***********************************************************************/
+      const STORAGE_KEYS = {
+        ANOMALIES: 'qterw_db_v6_anomalies',
+        LOGS: 'qterw_db_v6_logs',
+        USERS: 'qterw_db_v6_users',
+        INVITE_USAGE: 'qterw_db_v6_inviteUsage',
+        CURRENT_USER: 'qterw_db_v6_currentUser'
+      };
+
+      const INVITE_CODES = {
+        BETA: 'QTERW-BETA',
+        ADMIN: 'QTERW-ENTERNITY'
+      };
+
+      const BETA_MAX_USES = 5;
+
+      const GRADES = ['S', 'A', 'B', 'C', 'D', 'E', 'F'];
+      const GRADE_ORDER = { S: 0, A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+
+      const GRADE_STYLES = {
+        S: 'bg-slate-900 text-white border-slate-900',
+        A: 'bg-[#1E3A8A] text-white border-[#1E3A8A]',
+        B: 'bg-[#2563EB] text-white border-[#2563EB]',
+        C: 'bg-blue-100 text-[#1E3A8A] border-blue-300',
+        D: 'bg-slate-200 text-slate-800 border-slate-400',
+        E: 'bg-slate-100 text-slate-700 border-slate-300',
+        F: 'bg-white text-slate-600 border-slate-300'
+      };
+
+      const GRADE_DESC = {
+        S: '재앙급 · 즉각 격리 및 접근 금지',
+        A: '고위험 · 다수 사상자 발생 우려',
+        B: '위험 · 전문 탐사팀 투입 필수',
+        C: '주의 · 매뉴얼 숙지 후 제한적 접근',
+        D: '경계 · 예측 불가능한 변칙성 존재',
+        E: '저위험 · 비교적 안정적이나 방심 금지',
+        F: '안전/미분류 · 관측 지속 필요'
+      };
+
+      /***********************************************************************
+       * 2. 앱 상태
+       ***********************************************************************/
+      const state = {
+        currentUser: null, // { username: string, role: 'staff' | 'admin' } | null
+        users: [],
+        inviteUsage: {
+          [INVITE_CODES.BETA]: 0,
+          [INVITE_CODES.ADMIN]: 0
+        },
+        anomalies: [],
+        logs: [],
+        view: 'list',
+        selectedAnomalyId: null,
+        editingAnomalyId: null,
+        sidebarGradeFilter: 'ALL',
+        sidebarSearch: '',
+        listGradeFilter: 'ALL',
+        listSearch: '',
+        logGradeFilter: 'ALL',
+        logSearch: '',
+        logFormGradeFilter: 'ALL',
+        logFormSearch: '',
+        drawerOpen: false
+      };
+
+      let pendingDelete = null;
+      let verifiedInvite = null; // { code: string, role: 'staff' | 'admin' }
+
+      function currentRole() {
+        return state.currentUser ? state.currentUser.role : 'guest';
+      }
+
+      function roleLabel(role) {
+        if (role === 'admin') return '관리자';
+        if (role === 'staff') return '사내 직원';
+        return '비로그인';
+      }
+
+      function getAnomalyName(anomalyId) {
+        const a = state.anomalies.find(x => x.id === anomalyId);
+        return a ? (a.name || a.id) : anomalyId;
+      }
+
+      /***********************************************************************
+       * 3. 스토리지 로드/저장 및 유틸리티
+       ***********************************************************************/
+      function loadState() {
+        try {
+          const rawA = localStorage.getItem(STORAGE_KEYS.ANOMALIES);
+          const rawL = localStorage.getItem(STORAGE_KEYS.LOGS);
+          const rawU = localStorage.getItem(STORAGE_KEYS.USERS);
+          const rawI = localStorage.getItem(STORAGE_KEYS.INVITE_USAGE);
+          const rawS = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+
+          state.anomalies = rawA ? (Array.isArray(JSON.parse(rawA)) ? JSON.parse(rawA) : []) : [];
+          state.logs = rawL ? (Array.isArray(JSON.parse(rawL)) ? JSON.parse(rawL) : []) : [];
+          state.users = rawU ? (Array.isArray(JSON.parse(rawU)) ? JSON.parse(rawU) : []) : [];
+
+          if (rawI) {
+            const parsedI = JSON.parse(rawI);
+            if (parsedI && typeof parsedI === 'object') {
+              state.inviteUsage = {
+                [INVITE_CODES.BETA]: Number(parsedI[INVITE_CODES.BETA]) || 0,
+                [INVITE_CODES.ADMIN]: Number(parsedI[INVITE_CODES.ADMIN]) || 0
+              };
+            }
+          }
+
+          if (rawS) {
+            const parsedS = JSON.parse(rawS);
+            if (parsedS && parsedS.username && ['staff', 'admin'].includes(parsedS.role)) {
+              state.currentUser = parsedS;
+            }
+          }
+        } catch (err) {
+          state.anomalies = [];
+          state.logs = [];
+          state.users = [];
+          state.currentUser = null;
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ANOMALIES, JSON.stringify(state.anomalies));
+          localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+          localStorage.setItem(STORAGE_KEYS.INVITE_USAGE, JSON.stringify(state.inviteUsage));
+          if (state.currentUser) {
+            localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(state.currentUser));
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+          }
+        } catch (err) {
+          // 스토리지 제한 예외 무시
+        }
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function nl2br(str) {
+        return escapeHtml(str).replace(/\n/g, '<br/>');
+      }
+
+      function getExplorationCount(anomalyId) {
+        return state.logs.filter(l => l.anomalyId === anomalyId).length;
+      }
+
+      function getSortedAnomalies() {
+        return [...state.anomalies].sort((a, b) => {
+          const ga = GRADE_ORDER[a.grade] ?? 99;
+          const gb = GRADE_ORDER[b.grade] ?? 99;
+          if (ga !== gb) return ga - gb;
+          return String(a.id).localeCompare(String(b.id));
+        });
+      }
+
+      function getGradeBadge(grade, size = 'sm') {
+        const cls = GRADE_STYLES[grade] || GRADE_STYLES.F;
+        const sz = size === 'lg' ? 'px-2.5 py-1 text-sm' : 'px-1.5 py-0.5 text-[11px]';
+        return `<span class="inline-flex items-center justify-center font-mono-code font-bold rounded border ${cls} ${sz} leading-none shrink-0">${escapeHtml(grade)}</span>`;
+      }
+
+      function validateAnomalyCode(code, grade, excludeOriginalId = null) {
+        const trimmed = (code || '').trim();
+        const match = trimmed.match(/^Qterw-([SABCDEF])-(\d{1,4})$/);
+        if (!match) {
+          return { valid: false, message: '식별코드는 Qterw-(등급)-(숫자 1~4자리) 형식이어야 합니다. (예: Qterw-B-042)' };
+        }
+        if (match[1] !== grade) {
+          return { valid: false, message: `식별코드의 등급(${match[1]})과 선택한 괴담 등급(${grade})이 일치해야 합니다.` };
+        }
+        const isDuplicate = state.anomalies.some(a => a.id === trimmed && a.id !== excludeOriginalId);
+        if (isDuplicate) {
+          return { valid: false, message: `이미 등록된 식별코드(${trimmed})입니다. 중복되지 않는 코드를 입력하세요.` };
+        }
+        return { valid: true, code: trimmed };
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-900 text-white border-slate-700',
+          success: 'bg-[#2563EB] text-white border-[#1E3A8A]',
+          error: 'bg-red-600 text-white border-red-700'
+        };
+        el.className = `pointer-events-auto max-w-sm w-full sm:w-auto px-4 py-2.5 rounded shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      /***********************************************************************
+       * 4. 드로어 & 모달 제어
+       ***********************************************************************/
+      function setDrawer(open) {
+        state.drawerOpen = open;
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('drawer-backdrop');
+        if (sidebar) {
+          sidebar.classList.toggle('drawer-open', open);
+          sidebar.classList.toggle('drawer-closed', !open);
+        }
+        if (backdrop) {
+          backdrop.classList.toggle('hidden', !open);
+        }
+      }
+
+      function updateInviteQuotaUI() {
+        const used = Number(state.inviteUsage[INVITE_CODES.BETA]) || 0;
+        const remaining = Math.max(0, BETA_MAX_USES - used);
+
+        const quotaText = document.getElementById('beta-quota-text');
+        if (quotaText) {
+          quotaText.innerHTML = `• 사내 직원 베타 코드: <code class="font-mono-code bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">${INVITE_CODES.BETA}</code> (남은 인원 ${remaining}/${BETA_MAX_USES})`;
+        }
+
+        const badge = document.getElementById('signup-quota-badge');
+        if (badge) {
+          badge.textContent = `BETA ${remaining}/${BETA_MAX_USES} 남음`;
+        }
+      }
+
+      function switchAuthTab(tab) {
+        const tabLogin = document.getElementById('tab-login');
+        const tabSignup = document.getElementById('tab-signup');
+        const loginForm = document.getElementById('login-form');
+        const signupPanel = document.getElementById('signup-panel');
+
+        const isLogin = tab === 'login';
+        if (tabLogin) {
+          tabLogin.className = `py-2.5 text-center border-b-2 ${isLogin ? 'border-[#1E3A8A] text-[#1E3A8A] bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'}`;
+        }
+        if (tabSignup) {
+          tabSignup.className = `py-2.5 text-center border-b-2 ${!isLogin ? 'border-[#1E3A8A] text-[#1E3A8A] bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'}`;
+        }
+        if (loginForm) loginForm.classList.toggle('hidden', !isLogin);
+        if (signupPanel) signupPanel.classList.toggle('hidden', isLogin);
+      }
+
+      function resetInviteStep() {
+        verifiedInvite = null;
+        const verifyForm = document.getElementById('invite-verify-form');
+        const signupForm = document.getElementById('signup-form');
+        const inviteInput = document.getElementById('invite-code-input');
+        const inviteErr = document.getElementById('invite-error');
+        const signupErr = document.getElementById('signup-error');
+        const userInput = document.getElementById('signup-username');
+        const passInput = document.getElementById('signup-password');
+
+        if (verifyForm) verifyForm.classList.remove('hidden');
+        if (signupForm) signupForm.classList.add('hidden');
+        if (inviteInput) inviteInput.value = '';
+        if (userInput) userInput.value = '';
+        if (passInput) passInput.value = '';
+        if (inviteErr) { inviteErr.textContent = ''; inviteErr.classList.add('hidden'); }
+        if (signupErr) { signupErr.textContent = ''; signupErr.classList.add('hidden'); }
+      }
+
+      function openAuthModal(defaultTab = 'login') {
+        updateInviteQuotaUI();
+        switchAuthTab(defaultTab);
+        resetInviteStep();
+
+        const loginErr = document.getElementById('login-error');
+        const loginUser = document.getElementById('login-username');
+        const loginPass = document.getElementById('login-password');
+        if (loginErr) { loginErr.textContent = ''; loginErr.classList.add('hidden'); }
+        if (loginUser) loginUser.value = '';
+        if (loginPass) loginPass.value = '';
+
+        const modal = document.getElementById('auth-modal');
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex-modal');
+        }
+        setTimeout(() => {
+          if (defaultTab === 'login' && loginUser) loginUser.focus();
+        }, 50);
+      }
+
+      function closeAuthModal() {
+        const modal = document.getElementById('auth-modal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex-modal');
+        }
+      }
+
+      function openConfirmModal(title, message, target) {
+        const titleEl = document.getElementById('confirm-title');
+        const msgEl = document.getElementById('confirm-message');
+        const modal = document.getElementById('confirm-modal');
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+        pendingDelete = target;
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex-modal');
+        }
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirm-modal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex-modal');
+        }
+        pendingDelete = null;
+      }
+
+      function executePendingDelete() {
+        if (!pendingDelete || currentRole() !== 'admin') {
+          closeConfirmModal();
+          return;
+        }
+        const { type, id } = pendingDelete;
+        closeConfirmModal();
+
+        if (type === 'anomaly') {
+          state.anomalies = state.anomalies.filter(a => a.id !== id);
+          state.logs = state.logs.filter(l => l.anomalyId !== id);
+          if (state.selectedAnomalyId === id) state.selectedAnomalyId = null;
+          saveState();
+          showToast(`[${id}] 괴담 문서가 삭제되었습니다.`, 'info');
+          navigate('list');
+        } else if (type === 'log') {
+          state.logs = state.logs.filter(l => l.id !== id);
+          saveState();
+          showToast('탐사기록이 삭제되었습니다.', 'info');
+          render();
+        }
+      }
+
+      /***********************************************************************
+       * 5. 내비게이션 & 뷰 전환
+       ***********************************************************************/
+      function navigate(view, id = null) {
+        state.view = view;
+        if (view === 'detail') state.selectedAnomalyId = id;
+        setDrawer(false);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function openAnomalyForm(editId = null) {
+        if (!state.currentUser) { openAuthModal('login'); return; }
+        state.editingAnomalyId = editId;
+        state.view = 'anomalyForm';
+        setDrawer(false);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function openLogForm(preselectAnomalyId = null) {
+        if (!state.currentUser) { openAuthModal('login'); return; }
+        state.logFormGradeFilter = 'ALL';
+        state.logFormSearch = '';
+        state.selectedAnomalyId = preselectAnomalyId || (state.anomalies[0] ? state.anomalies[0].id : null);
+        state.view = 'logForm';
+        setDrawer(false);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      /***********************************************************************
+       * 6. 헤더 & 사이드바 렌더링
+       ***********************************************************************/
+      function updateHeaderUI() {
+        const badge = document.getElementById('auth-badge');
+        const mBadge = document.getElementById('m-auth-badge');
+        const authBtn = document.getElementById('btn-auth');
+        const toggleIds = [
+          'btn-nav-new-anomaly',
+          'btn-nav-new-log',
+          'btn-m-new-anomaly',
+          'btn-m-new-log',
+          'sidebar-footer-actions'
+        ];
+
+        const isLoggedIn = Boolean(state.currentUser);
+        toggleIds.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', !isLoggedIn);
+        });
+
+        if (state.currentUser) {
+          const label = roleLabel(state.currentUser.role);
+          const text = `${state.currentUser.username} · ${label}`;
+          if (badge) {
+            badge.className = state.currentUser.role === 'admin'
+              ? 'hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white border border-slate-900 whitespace-nowrap'
+              : 'hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1E3A8A] border border-blue-300 whitespace-nowrap';
+            badge.textContent = text;
+          }
+          if (mBadge) {
+            mBadge.className = state.currentUser.role === 'admin'
+              ? 'ml-auto inline-flex items-center px-2 py-1 rounded text-[11px] font-semibold bg-slate-900 text-white whitespace-nowrap'
+              : 'ml-auto inline-flex items-center px-2 py-1 rounded text-[11px] font-semibold bg-blue-50 text-[#1E3A8A] border border-blue-300 whitespace-nowrap';
+            mBadge.textContent = label;
+          }
+          if (authBtn) authBtn.textContent = '로그아웃';
+        } else {
+          if (badge) {
+            badge.className = 'hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap';
+            badge.textContent = '비로그인';
+          }
+          if (mBadge) {
+            mBadge.className = 'ml-auto inline-flex items-center px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap';
+            mBadge.textContent = '비로그인';
+          }
+          if (authBtn) authBtn.textContent = '로그인';
+        }
+
+        const isListGroup = ['list', 'detail', 'anomalyForm'].includes(state.view);
+        const isLogGroup = ['logs', 'logForm'].includes(state.view);
+
+        const navList = document.getElementById('nav-list');
+        const navLogs = document.getElementById('nav-logs');
+        const mNavList = document.getElementById('m-nav-list');
+        const mNavLogs = document.getElementById('m-nav-logs');
+
+        if (navList) navList.className = `px-3 py-1.5 rounded text-sm font-medium transition-colors whitespace-nowrap ${isListGroup ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'text-slate-700 hover:bg-slate-100'}`;
+        if (navLogs) navLogs.className = `px-3 py-1.5 rounded text-sm font-medium transition-colors whitespace-nowrap ${isLogGroup ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'text-slate-700 hover:bg-slate-100'}`;
+        if (mNavList) mNavList.className = `px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap border transition-colors ${isListGroup ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-700 border-slate-300'}`;
+        if (mNavLogs) mNavLogs.className = `px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap border transition-colors ${isLogGroup ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-700 border-slate-300'}`;
+      }
+
+      function renderSidebar() {
+        const countEl = document.getElementById('sidebar-count');
+        const tabsEl = document.getElementById('sidebar-grade-tabs');
+        const listEl = document.getElementById('sidebar-list');
+
+        if (countEl) countEl.textContent = `총 ${state.anomalies.length}개 문서 · 탐사 ${state.logs.length}건`;
+
+        if (tabsEl) {
+          tabsEl.innerHTML = ['ALL', ...GRADES].map(g => {
+            const active = state.sidebarGradeFilter === g;
+            return `<button type="button" data-sb-grade="${g}" class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${active ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">${g === 'ALL' ? '전체' : g}</button>`;
+          }).join('');
+        }
+
+        if (!listEl) return;
+
+        const q = state.sidebarSearch.trim().toLowerCase();
+        const filtered = getSortedAnomalies().filter(a => {
+          const matchGrade = state.sidebarGradeFilter === 'ALL' || a.grade === state.sidebarGradeFilter;
+          const matchQuery = !q ||
+            a.id.toLowerCase().includes(q) ||
+            (a.name || '').toLowerCase().includes(q) ||
+            a.features.toLowerCase().includes(q);
+          return matchGrade && matchQuery;
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">등록된 괴담 문서가 없습니다.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(a => {
+          const isActive = state.view === 'detail' && state.selectedAnomalyId === a.id;
+          return `
+            <button type="button" data-open-anomaly="${escapeHtml(a.id)}" class="w-full text-left px-3.5 py-2.5 transition-colors hover:bg-blue-50/60 flex flex-col gap-0.5 ${isActive ? 'bg-blue-50 border-l-4 border-l-[#2563EB]' : 'border-l-4 border-l-transparent'}">
+              <div class="flex items-center justify-between gap-2 w-full">
+                <span class="font-mono-code text-xs font-bold ${isActive ? 'text-[#1E3A8A]' : 'text-slate-600'} truncate">${escapeHtml(a.id)}</span>
+                ${getGradeBadge(a.grade)}
+              </div>
+              <div class="text-xs sm:text-[13px] font-semibold text-slate-900 truncate w-full">${escapeHtml(a.name || a.id)}</div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      /***********************************************************************
+       * 7. 메인 뷰 렌더링 함수
+       ***********************************************************************/
+      function render() {
+        updateHeaderUI();
+        renderSidebar();
+        const container = document.getElementById('app-view');
+        if (!container) return;
+
+        switch (state.view) {
+          case 'list': container.innerHTML = renderListView(); break;
+          case 'detail': container.innerHTML = renderDetailView(); break;
+          case 'anomalyForm': container.innerHTML = renderAnomalyFormView(); break;
+          case 'logs': container.innerHTML = renderLogsView(); break;
+          case 'logForm': container.innerHTML = renderLogFormView(); break;
+          default: container.innerHTML = renderListView();
+        }
+      }
+
+      function renderListView() {
+        const sorted = getSortedAnomalies();
+        const q = state.listSearch.trim().toLowerCase();
+        const filtered = sorted.filter(a => {
+          const matchGrade = state.listGradeFilter === 'ALL' || a.grade === state.listGradeFilter;
+          const matchQuery = !q ||
+            a.id.toLowerCase().includes(q) ||
+            (a.name || '').toLowerCase().includes(q) ||
+            a.features.toLowerCase().includes(q) ||
+            a.entryCondition.toLowerCase().includes(q);
+          return matchGrade && matchQuery;
+        });
+
+        const gradeTabs = ['ALL', ...GRADES].map(g => {
+          const active = state.listGradeFilter === g;
+          const count = g === 'ALL' ? state.anomalies.length : state.anomalies.filter(a => a.grade === g).length;
+          return `<button type="button" data-list-grade="${g}" class="px-2.5 sm:px-3 py-1.5 rounded text-xs sm:text-sm font-medium border transition-colors ${active ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${g === 'ALL' ? '전체' : `${g}등급`} <span class="ml-1 text-[11px] opacity-75">(${count})</span></button>`;
+        }).join('');
+
+        const tableRows = filtered.length === 0
+          ? `<tr><td colspan="6" class="py-12 text-center text-slate-500 text-sm">등록된 괴담이 없습니다.</td></tr>`
+          : filtered.map(a => {
+              const count = getExplorationCount(a.id);
+              return `
+                <tr data-open-anomaly="${escapeHtml(a.id)}" class="hover:bg-blue-50/50 transition-colors cursor-pointer">
+                  <td class="px-4 py-3 font-mono-code font-bold text-[#1E3A8A] whitespace-nowrap">${escapeHtml(a.id)}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(a.name || a.id)}</td>
+                  <td class="px-3 py-3 text-center whitespace-nowrap">${getGradeBadge(a.grade)}</td>
+                  <td class="px-4 py-3 text-sm text-slate-700 leading-snug">${escapeHtml(a.features)}</td>
+                  <td class="px-3 py-3 text-center text-sm font-semibold text-slate-700 whitespace-nowrap">${count}회</td>
+                  <td class="px-3 py-3 text-center whitespace-nowrap">
+                    <button type="button" data-open-anomaly="${escapeHtml(a.id)}" class="px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-xs font-semibold text-[#1E3A8A] hover:bg-blue-100">열람</button>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+        const mobileCards = filtered.length === 0
+          ? `<div class="py-10 text-center text-sm text-slate-500 border border-slate-200 rounded bg-slate-50">등록된 괴담이 없습니다.</div>`
+          : filtered.map(a => {
+              const count = getExplorationCount(a.id);
+              return `
+                <button type="button" data-open-anomaly="${escapeHtml(a.id)}" class="w-full text-left bg-white border border-slate-300 rounded-lg p-3.5 shadow-sm active:bg-blue-50 flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between gap-2 w-full">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-mono-code font-bold text-xs text-[#1E3A8A] truncate">${escapeHtml(a.id)}</span>
+                      ${getGradeBadge(a.grade)}
+                    </div>
+                    <span class="text-xs font-medium text-slate-500 whitespace-nowrap">탐사 ${count}회</span>
+                  </div>
+                  <div class="text-sm font-bold text-slate-900">${escapeHtml(a.name || a.id)}</div>
+                  <p class="text-xs text-slate-600 leading-relaxed line-clamp-2">${escapeHtml(a.features)}</p>
+                </button>
+              `;
+            }).join('');
+
+        return `
+          <div class="w-full bg-white border border-slate-300 rounded-lg shadow-sm p-4 sm:p-6 lg:p-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 wiki-heading">
+              <div>
+                <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">괴담 목록</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                  식별코드 체계: <span class="font-mono-code text-slate-700 font-semibold">Qterw-(등급)-(숫자 1~4자리)</span>
+                </p>
+              </div>
+              <div class="text-xs text-slate-500">
+                총 <strong class="text-slate-900">${state.anomalies.length}</strong>개 문서 · 탐사기록 <strong class="text-slate-900">${state.logs.length}</strong>건
+              </div>
+            </div>
+
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 my-4 sm:my-5">
+              <div class="flex flex-wrap gap-1.5">${gradeTabs}</div>
+              <div class="w-full xl:w-80">
+                <input type="text" id="list-search-input" value="${escapeHtml(state.listSearch)}" placeholder="식별코드, 괴담 이름, 특징 검색..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+              </div>
+            </div>
+
+            <div class="sm:hidden space-y-2.5">${mobileCards}</div>
+            <div class="hidden sm:block w-full overflow-x-auto border border-slate-300 rounded">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-300">
+                  <tr>
+                    <th class="px-4 py-2.5 font-semibold w-40">식별코드</th>
+                    <th class="px-4 py-2.5 font-semibold w-48">괴담 이름</th>
+                    <th class="px-3 py-2.5 font-semibold text-center w-20">등급</th>
+                    <th class="px-4 py-2.5 font-semibold">특징</th>
+                    <th class="px-3 py-2.5 font-semibold text-center w-20">탐사</th>
+                    <th class="px-3 py-2.5 font-semibold text-center w-20">문서</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">${tableRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDetailView() {
+        const a = state.anomalies.find(x => x.id === state.selectedAnomalyId);
+        if (!a) {
+          return `
+            <div class="w-full bg-white border border-slate-300 rounded-lg p-8 text-center">
+              <p class="text-slate-600 mb-4 text-sm">요청하신 괴담 문서를 찾을 수 없습니다.</p>
+              <button type="button" data-nav="list" class="px-4 py-2 rounded bg-[#1E3A8A] text-white text-sm font-semibold">목록으로 돌아가기</button>
+            </div>
+          `;
+        }
+
+        const relatedLogs = state.logs.filter(l => l.anomalyId === a.id).sort((x, y) => String(x.title).localeCompare(String(y.title), undefined, { numeric: true }));
+        const canEdit = Boolean(state.currentUser);
+        const canDelete = currentRole() === 'admin';
+
+        const logsHtml = relatedLogs.length === 0
+          ? `<p class="text-sm text-slate-500 py-4 bg-slate-50 border border-slate-200 rounded px-4">아직 등록된 탐사기록이 없습니다.</p>`
+          : relatedLogs.map(l => `
+              <div class="border border-slate-300 rounded mb-3 overflow-hidden">
+                <div class="bg-slate-100 px-4 py-2 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-sm text-slate-900">${escapeHtml(l.title)}</span>
+                    <span class="text-xs text-slate-500 font-mono-code">${escapeHtml(l.entryDate)}</span>
+                  </div>
+                  ${canDelete ? `<button type="button" data-delete-log="${escapeHtml(l.id)}" class="text-xs font-semibold text-red-600 hover:underline">삭제</button>` : ''}
+                </div>
+                <div class="p-4 text-sm space-y-2 bg-white">
+                  <div><span class="font-semibold text-slate-700">참여자:</span> <span class="text-slate-800">${escapeHtml(l.participants)}</span></div>
+                  <div><span class="font-semibold text-slate-700">탐사 결과:</span> <span class="text-slate-800">${nl2br(l.result)}</span></div>
+                  <div><span class="font-semibold text-slate-700">특이 사항:</span> <span class="text-slate-800">${nl2br(l.notes)}</span></div>
+                </div>
+              </div>
+            `).join('');
+
+        return `
+          <div class="w-full bg-white border border-slate-300 rounded-lg shadow-sm p-4 sm:p-6 lg:p-8">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 wiki-heading">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight break-all">${escapeHtml(a.name || a.id)}</h1>
+                  ${getGradeBadge(a.grade, 'lg')}
+                </div>
+                <div class="font-mono-code text-sm font-semibold text-[#1E3A8A]">${escapeHtml(a.id)}</div>
+              </div>
+              <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button type="button" data-nav="list" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded text-xs sm:text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">← 목록</button>
+                ${canEdit ? `
+                  <button type="button" data-edit-anomaly="${escapeHtml(a.id)}" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded text-xs sm:text-sm font-semibold border border-[#2563EB] text-[#2563EB] hover:bg-blue-50">편집</button>
+                  <button type="button" data-new-log-for="${escapeHtml(a.id)}" class="w-full sm:w-auto col-span-2 sm:col-span-1 px-3 py-2 sm:py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-slate-900">+ 탐사기록 작성</button>
+                ` : ''}
+                ${canDelete ? `<button type="button" data-delete-anomaly="${escapeHtml(a.id)}" class="w-full sm:w-auto col-span-2 sm:col-span-1 px-3 py-2 sm:py-1.5 rounded text-xs sm:text-sm font-semibold bg-red-600 text-white hover:bg-red-700">삭제</button>` : ''}
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-500 border border-slate-200 bg-slate-50 px-3 py-1.5 rounded mb-5">
+              분류: <button type="button" data-nav="list" class="text-[#2563EB] font-medium hover:underline">Qterw 괴담</button>
+              / <button type="button" data-filter-grade-nav="${escapeHtml(a.grade)}" class="text-[#2563EB] font-medium hover:underline">${escapeHtml(a.grade)}등급 괴담</button>
+            </div>
+
+            <div class="flex flex-col xl:flex-row-reverse gap-6">
+              <aside class="w-full xl:w-72 shrink-0">
+                <table class="w-full wiki-table text-sm bg-white">
+                  <thead>
+                    <tr><th colspan="2" class="bg-[#1E3A8A] text-white py-2.5 px-3 font-bold text-center text-base">${escapeHtml(a.name || a.id)}</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><th class="bg-slate-100 text-slate-700 font-semibold px-3 py-2 w-24 text-left">식별코드</th><td class="px-3 py-2 font-mono-code font-medium break-all">${escapeHtml(a.id)}</td></tr>
+                    <tr><th class="bg-slate-100 text-slate-700 font-semibold px-3 py-2 text-left">괴담 이름</th><td class="px-3 py-2 font-semibold text-slate-900">${escapeHtml(a.name || a.id)}</td></tr>
+                    <tr>
+                      <th class="bg-slate-100 text-slate-700 font-semibold px-3 py-2 text-left">위험 등급</th>
+                      <td class="px-3 py-2">${getGradeBadge(a.grade)}<div class="text-[11px] text-slate-500 mt-1">${escapeHtml(GRADE_DESC[a.grade] || '')}</div></td>
+                    </tr>
+                    <tr><th class="bg-slate-100 text-slate-700 font-semibold px-3 py-2 text-left">탐사 횟수</th><td class="px-3 py-2 font-semibold text-[#1E3A8A]">${relatedLogs.length}회</td></tr>
+                    <tr><th class="bg-slate-100 text-slate-700 font-semibold px-3 py-2 text-left">일자</th><td class="px-3 py-2 font-mono-code text-xs text-slate-600">${escapeHtml(a.updatedAt || '20OO-XX-XX')}</td></tr>
+                  </tbody>
+                </table>
+              </aside>
+
+              <div class="flex-1 min-w-0 space-y-6">
+                <div class="inline-block border border-slate-300 bg-slate-50 rounded px-5 py-3 text-sm w-full sm:w-auto sm:min-w-[220px]">
+                  <div class="font-bold text-slate-800 mb-1.5">목차</div>
+                  <ol class="space-y-1 text-[#2563EB] text-xs sm:text-sm">
+                    <li><a href="#sec-entry" class="hover:underline">1. 진입 조건</a></li>
+                    <li><a href="#sec-features" class="hover:underline">2. 특징</a></li>
+                    <li><a href="#sec-counter" class="hover:underline">3. 대응 방법</a></li>
+                    ${a.extraInfo ? `<li><a href="#sec-extra" class="hover:underline">4. 기타 정보</a></li>` : ''}
+                    <li><a href="#sec-logs" class="hover:underline">${a.extraInfo ? '5' : '4'}. 탐사기록 (${relatedLogs.length})</a></li>
+                  </ol>
+                </div>
+
+                <section id="sec-entry">
+                  <h2 class="text-lg sm:text-xl font-bold text-slate-900 wiki-heading"><span class="text-[#2563EB] mr-1">1.</span> 진입 조건</h2>
+                  <div class="text-sm sm:text-[15px] leading-relaxed text-slate-800">${nl2br(a.entryCondition)}</div>
+                </section>
+
+                <section id="sec-features">
+                  <h2 class="text-lg sm:text-xl font-bold text-slate-900 wiki-heading"><span class="text-[#2563EB] mr-1">2.</span> 특징</h2>
+                  <div class="text-sm sm:text-[15px] leading-relaxed text-slate-800">${nl2br(a.features)}</div>
+                </section>
+
+                <section id="sec-counter">
+                  <h2 class="text-lg sm:text-xl font-bold text-slate-900 wiki-heading"><span class="text-[#2563EB] mr-1">3.</span> 대응 방법</h2>
+                  <div class="text-sm sm:text-[15px] leading-relaxed text-slate-800 bg-blue-50/40 border-l-4 border-[#2563EB] px-4 py-3 rounded-r">${nl2br(a.countermeasures)}</div>
+                </section>
+
+                ${a.extraInfo ? `
+                  <section id="sec-extra">
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 wiki-heading"><span class="text-[#2563EB] mr-1">4.</span> 기타 정보</h2>
+                    <div class="text-sm sm:text-[15px] leading-relaxed text-slate-700">${nl2br(a.extraInfo)}</div>
+                  </section>
+                ` : ''}
+
+                <section id="sec-logs">
+                  <h2 class="text-lg sm:text-xl font-bold text-slate-900 wiki-heading flex items-center justify-between">
+                    <span><span class="text-[#2563EB] mr-1">${a.extraInfo ? '5' : '4'}.</span> 탐사기록</span>
+                    <span class="text-xs font-medium text-slate-500">총 ${relatedLogs.length}건</span>
+                  </h2>
+                  ${logsHtml}
+                </section>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAnomalyFormView() {
+        const isEdit = Boolean(state.editingAnomalyId);
+        const existing = isEdit ? state.anomalies.find(a => a.id === state.editingAnomalyId) : null;
+        const defaultGrade = existing ? existing.grade : 'B';
+        const defaultId = existing ? existing.id : 'Qterw-B-';
+        const defaultName = existing ? (existing.name || '') : '';
+        let defaultMonth = '';
+        let defaultDay = '';
+        if (existing && existing.updatedAt) {
+          const m = String(existing.updatedAt).match(/^20OO-(\d{2})-(\d{2})$/);
+          if (m) { defaultMonth = m[1]; defaultDay = m[2]; }
+        }
+
+        return `
+          <div class="w-full bg-white border border-slate-300 rounded-lg shadow-sm p-4 sm:p-6 lg:p-8">
+            <div class="wiki-heading mb-5">
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">${isEdit && existing ? `괴담 문서 편집 (${escapeHtml(existing.id)})` : '신규 괴담 등록'}</h1>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">식별코드의 등급과 선택한 괴담 등급은 반드시 일치해야 하며 중복될 수 없습니다.</p>
+            </div>
+
+            <form id="anomaly-form" class="space-y-5 max-w-4xl">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="form-grade" class="block text-sm font-semibold text-slate-800 mb-1.5">괴담 등급 <span class="text-red-500">*</span></label>
+                  <select id="form-grade" class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                    ${GRADES.map(g => `<option value="${g}" ${g === defaultGrade ? 'selected' : ''}>${g}등급</option>`).join('')}
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="form-code" class="block text-sm font-semibold text-slate-800 mb-1.5">
+                    식별코드 <span class="text-red-500">*</span>
+                    <span class="text-xs font-normal text-slate-500 ml-1">Qterw-(등급)-(숫자 1~4자리)</span>
+                  </label>
+                  <input type="text" id="form-code" value="${escapeHtml(defaultId)}" placeholder="예: Qterw-B-042" class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm font-mono-code focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+                </div>
+              </div>
+
+              <div id="anomaly-form-error" class="hidden p-3 rounded bg-red-50 border border-red-300 text-red-700 text-xs sm:text-sm font-medium"></div>
+
+              <div>
+                <label for="form-name" class="block text-sm font-semibold text-slate-800 mb-1.5">괴담 이름 <span class="text-red-500">*</span></label>
+                <input type="text" id="form-name" required value="${escapeHtml(defaultName)}" placeholder="예: 계단실, 끝없는 복도" class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+              </div>
+
+              <div>
+                <label class="block text-sm font-semibold text-slate-800 mb-1.5">일자 <span class="text-red-500">*</span></label>
+                <div class="inline-flex items-center border border-slate-300 rounded overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#2563EB]">
+                  <span class="px-3 py-2.5 bg-slate-100 text-slate-700 font-mono-code font-bold text-sm border-r border-slate-300 select-none">20OO-</span>
+                  <input type="text" id="form-month" maxlength="2" inputmode="numeric" placeholder="MM" value="${escapeHtml(defaultMonth)}" required class="w-16 px-2 py-2.5 text-center font-mono-code text-sm focus:outline-none" />
+                  <span class="text-slate-500 font-mono-code font-bold select-none">-</span>
+                  <input type="text" id="form-day" maxlength="2" inputmode="numeric" placeholder="DD" value="${escapeHtml(defaultDay)}" required class="w-16 px-2 py-2.5 text-center font-mono-code text-sm focus:outline-none" />
+                </div>
+                <p id="form-date-error" class="text-xs text-red-600 font-medium mt-1 hidden"></p>
+              </div>
+
+              <div>
+                <label for="form-entry" class="block text-sm font-semibold text-slate-800 mb-1.5">진입 조건 <span class="text-red-500">*</span></label>
+                <textarea id="form-entry" rows="3" required placeholder="어떤 조건을 만족하면 해당 괴담에 진입하는지 서술하세요." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]">${existing ? escapeHtml(existing.entryCondition) : ''}</textarea>
+              </div>
+
+              <div>
+                <label for="form-features" class="block text-sm font-semibold text-slate-800 mb-1.5">특징 (어떠한 괴담인가) <span class="text-red-500">*</span></label>
+                <textarea id="form-features" rows="4" required placeholder="공간적 특성, 위험 요소, 규칙 등 괴담의 특징을 상세히 기재하세요." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]">${existing ? escapeHtml(existing.features) : ''}</textarea>
+              </div>
+
+              <div>
+                <label for="form-counter" class="block text-sm font-semibold text-slate-800 mb-1.5">대응 방법 <span class="text-red-500">*</span></label>
+                <textarea id="form-counter" rows="3" required placeholder="생존 수칙, 탈출 조건, 금기 사항 등을 기재하세요." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]">${existing ? escapeHtml(existing.countermeasures) : ''}</textarea>
+              </div>
+
+              <div>
+                <label for="form-extra" class="block text-sm font-semibold text-slate-800 mb-1.5">기타 정보 <span class="text-xs font-normal text-slate-500">(선택)</span></label>
+                <textarea id="form-extra" rows="2" placeholder="참고 사항이나 미확인 보고 내용 등을 자유롭게 적을 수 있습니다." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]">${existing ? escapeHtml(existing.extraInfo || '') : ''}</textarea>
+              </div>
+
+              <div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-200">
+                <button type="button" id="btn-cancel-anomaly-form" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">취소</button>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-[#2563EB] text-white hover:bg-[#1E3A8A]">${isEdit ? '수정 저장' : '괴담 등록'}</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      function renderLogsView() {
+        const canDelete = currentRole() === 'admin';
+        const q = state.logSearch.trim().toLowerCase();
+        const filtered = state.logs.filter(l => {
+          const anomaly = state.anomalies.find(a => a.id === l.anomalyId);
+          const grade = anomaly ? anomaly.grade : '';
+          const matchGrade = state.logGradeFilter === 'ALL' || grade === state.logGradeFilter;
+          const matchQuery = !q ||
+            l.title.toLowerCase().includes(q) ||
+            l.anomalyId.toLowerCase().includes(q) ||
+            (anomaly && (anomaly.name || '').toLowerCase().includes(q)) ||
+            l.participants.toLowerCase().includes(q) ||
+            l.result.toLowerCase().includes(q);
+          return matchGrade && matchQuery;
+        }).slice().reverse();
+
+        const cards = filtered.length === 0
+          ? `<div class="py-12 text-center text-sm text-slate-500 border border-slate-200 rounded bg-slate-50">작성된 탐사기록이 없습니다.</div>`
+          : filtered.map(l => {
+              const anomaly = state.anomalies.find(a => a.id === l.anomalyId);
+              return `
+                <div class="border border-slate-300 rounded-lg overflow-hidden bg-white">
+                  <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-bold text-slate-900">${escapeHtml(l.title)}</span>
+                      ${anomaly ? getGradeBadge(anomaly.grade) : ''}
+                      <button type="button" data-open-anomaly="${escapeHtml(l.anomalyId)}" class="text-xs font-mono-code text-[#2563EB] hover:underline">[${escapeHtml(l.anomalyId)} 문서 보기]</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span class="text-xs font-mono-code text-slate-600">${escapeHtml(l.entryDate)}</span>
+                      ${canDelete ? `<button type="button" data-delete-log="${escapeHtml(l.id)}" class="text-xs font-semibold text-red-600 hover:underline">삭제</button>` : ''}
+                    </div>
+                  </div>
+                  <div class="p-4 text-sm grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div><div class="text-xs font-semibold text-slate-500 mb-0.5">참여자</div><div class="text-slate-800">${escapeHtml(l.participants)}</div></div>
+                    <div><div class="text-xs font-semibold text-slate-500 mb-0.5">탐사 결과</div><div class="text-slate-800">${nl2br(l.result)}</div></div>
+                    <div class="md:col-span-2 pt-2 border-t border-slate-100"><div class="text-xs font-semibold text-slate-500 mb-0.5">특이 사항</div><div class="text-slate-800">${nl2br(l.notes)}</div></div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        return `
+          <div class="w-full bg-white border border-slate-300 rounded-lg shadow-sm p-4 sm:p-6 lg:p-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 wiki-heading">
+              <div>
+                <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">탐사기록 목록</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">제목 형식: <span class="text-slate-700 font-semibold">탐사 괴담 이름-(누적 탐사 횟수)</span></p>
+              </div>
+              ${state.currentUser ? `<button type="button" data-action="open-log-form" class="w-full sm:w-auto px-4 py-2 rounded text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-slate-900">+ 새 탐사기록 작성</button>` : ''}
+            </div>
+
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 my-4 sm:my-5">
+              <div class="flex flex-wrap gap-1.5">
+                ${['ALL', ...GRADES].map(g => `<button type="button" data-log-grade="${g}" class="px-2.5 py-1 rounded text-xs font-medium border ${state.logGradeFilter === g ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${g === 'ALL' ? '전체' : `${g}등급`}</button>`).join('')}
+              </div>
+              <input type="text" id="log-search-input" value="${escapeHtml(state.logSearch)}" placeholder="기록 제목, 괴담 이름, 참여자 검색..." class="w-full xl:w-72 px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+            </div>
+
+            <div class="space-y-4">${cards}</div>
+          </div>
+        `;
+      }
+
+      function renderLogFormView() {
+        const q = state.logFormSearch.trim().toLowerCase();
+        const candidates = getSortedAnomalies().filter(a => {
+          const matchGrade = state.logFormGradeFilter === 'ALL' || a.grade === state.logFormGradeFilter;
+          const matchQuery = !q ||
+            a.id.toLowerCase().includes(q) ||
+            (a.name || '').toLowerCase().includes(q) ||
+            a.features.toLowerCase().includes(q);
+          return matchGrade && matchQuery;
+        });
+
+        const selectedId = state.selectedAnomalyId;
+        const selectedName = selectedId ? getAnomalyName(selectedId) : '';
+        const nextCount = selectedId ? getExplorationCount(selectedId) + 1 : 0;
+        const previewTitle = selectedId ? `${selectedName}-${nextCount}` : '(괴담을 선택하세요)';
+
+        return `
+          <div class="w-full bg-white border border-slate-300 rounded-lg shadow-sm p-4 sm:p-6 lg:p-8">
+            <div class="wiki-heading mb-5">
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">탐사기록 작성</h1>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">저장 시 제목은 <span id="log-preview-title" class="font-semibold text-[#1E3A8A]">${escapeHtml(previewTitle)}</span> 형식으로 자동 생성됩니다.</p>
+            </div>
+
+            <form id="log-form" class="space-y-5 max-w-4xl">
+              <div class="border border-slate-200 rounded-lg p-3.5 sm:p-4 bg-slate-50">
+                <label class="block text-sm font-semibold text-slate-800 mb-2">1. 탐사한 괴담 선택 <span class="text-red-500">*</span></label>
+                <div class="flex flex-wrap gap-1.5 mb-2.5">
+                  ${['ALL', ...GRADES].map(g => `<button type="button" data-logform-grade="${g}" class="px-2.5 py-1 rounded text-xs font-medium border ${state.logFormGradeFilter === g ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${g === 'ALL' ? '전체' : `${g}등급`}</button>`).join('')}
+                </div>
+                <input type="text" id="logform-search-input" value="${escapeHtml(state.logFormSearch)}" placeholder="괴담 이름 또는 식별코드로 검색..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded bg-white mb-2.5 focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+                <select id="log-anomaly-select" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
+                  <option value="">-- 탐사한 괴담을 선택하세요 (${candidates.length}건) --</option>
+                  ${candidates.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === selectedId ? 'selected' : ''}>[${escapeHtml(a.grade)}] ${escapeHtml(a.name || a.id)} (${escapeHtml(a.id)} · 현재 ${getExplorationCount(a.id)}회)</option>`).join('')}
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-semibold text-slate-800 mb-1.5">2. 진입 일자 <span class="text-red-500">*</span></label>
+                <div class="inline-flex items-center border border-slate-300 rounded overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#2563EB]">
+                  <span class="px-3 py-2.5 bg-slate-100 text-slate-700 font-mono-code font-bold text-sm border-r border-slate-300 select-none">20OO-</span>
+                  <input type="text" id="log-month" maxlength="2" inputmode="numeric" placeholder="MM" required class="w-16 px-2 py-2.5 text-center font-mono-code text-sm focus:outline-none" />
+                  <span class="text-slate-500 font-mono-code font-bold select-none">-</span>
+                  <input type="text" id="log-day" maxlength="2" inputmode="numeric" placeholder="DD" required class="w-16 px-2 py-2.5 text-center font-mono-code text-sm focus:outline-none" />
+                </div>
+                <p id="log-date-error" class="text-xs text-red-600 font-medium mt-1 hidden"></p>
+              </div>
+
+              <div>
+                <label for="log-participants" class="block text-sm font-semibold text-slate-800 mb-1.5">3. 참여자 <span class="text-red-500">*</span></label>
+                <input type="text" id="log-participants" required placeholder="예: 현장탐사팀 B조 (3명)" class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+              </div>
+
+              <div>
+                <label for="log-result" class="block text-sm font-semibold text-slate-800 mb-1.5">4. 탐사 결과 <span class="text-red-500">*</span></label>
+                <textarea id="log-result" rows="3" required placeholder="생환 여부, 확보한 정보나 물품 등을 기록하세요." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"></textarea>
+              </div>
+
+              <div>
+                <label for="log-notes" class="block text-sm font-semibold text-slate-800 mb-1.5">5. 특이 사항 <span class="text-red-500">*</span></label>
+                <textarea id="log-notes" rows="3" required placeholder="기존 문서와 달랐던 점, 이상 징후 등을 기재하세요." class="w-full px-3 py-2.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"></textarea>
+              </div>
+
+              <div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-200">
+                <button type="button" data-nav="logs" class="w-full sm:w-auto px-4 py-2.5 rounded text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">취소</button>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded text-sm font-semibold bg-[#1E3A8A] text-white hover:bg-slate-900">탐사기록 저장</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      /***********************************************************************
+       * 8. 이벤트 바인딩 (DOMContentLoaded 내 이벤트 위임)
+       ***********************************************************************/
+      const btnDrawer = document.getElementById('btn-mobile-drawer');
+      if (btnDrawer) btnDrawer.addEventListener('click', () => setDrawer(!state.drawerOpen));
+
+      const btnCloseDrawer = document.getElementById('btn-close-drawer');
+      if (btnCloseDrawer) btnCloseDrawer.addEventListener('click', () => setDrawer(false));
+
+      const backdrop = document.getElementById('drawer-backdrop');
+      if (backdrop) backdrop.addEventListener('click', () => setDrawer(false));
+
+      const btnAuth = document.getElementById('btn-auth');
+      if (btnAuth) {
+        btnAuth.addEventListener('click', () => {
+          if (!state.currentUser) {
+            openAuthModal('login');
+          } else {
+            state.currentUser = null;
+            saveState();
+            showToast('로그아웃되었습니다. 비로그인 열람 모드로 전환됩니다.', 'info');
+            if (state.view === 'anomalyForm' || state.view === 'logForm') state.view = 'list';
+            render();
+          }
+        });
+      }
+
+      ['btn-nav-new-anomaly', 'btn-m-new-anomaly', 'btn-sb-new-anomaly'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => openAnomalyForm(null));
+      });
+      ['btn-nav-new-log', 'btn-m-new-log', 'btn-sb-new-log'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => openLogForm(null));
+      });
+
+      const tabLogin = document.getElementById('tab-login');
+      const tabSignup = document.getElementById('tab-signup');
+      if (tabLogin) tabLogin.addEventListener('click', () => switchAuthTab('login'));
+      if (tabSignup) tabSignup.addEventListener('click', () => { updateInviteQuotaUI(); switchAuthTab('signup'); });
+
+      const btnCloseAuthX = document.getElementById('btn-close-auth-x');
+      if (btnCloseAuthX) btnCloseAuthX.addEventListener('click', closeAuthModal);
+
+      ['btn-cancel-auth-login', 'btn-cancel-auth-invite', 'btn-cancel-auth-signup'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', closeAuthModal);
+      });
+
+      const authModal = document.getElementById('auth-modal');
+      if (authModal) {
+        authModal.addEventListener('click', (e) => {
+          if (e.target === authModal) closeAuthModal();
+        });
+      }
+
+      // 로그인 제출
+      const loginForm = document.getElementById('login-form');
+      if (loginForm) {
+        loginForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const uInput = document.getElementById('login-username');
+          const pInput = document.getElementById('login-password');
+          const errEl = document.getElementById('login-error');
+
+          const username = uInput ? uInput.value.trim() : '';
+          const password = pInput ? pInput.value : '';
+
+          const matched = state.users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+          if (!matched) {
+            if (errEl) {
+              errEl.textContent = '아이디 또는 비밀번호가 일치하지 않습니다.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+
+          state.currentUser = { username: matched.username, role: matched.role };
+          saveState();
+          closeAuthModal();
+          showToast(`${matched.username} (${roleLabel(matched.role)})으로 로그인되었습니다.`, 'success');
+          render();
+        });
+      }
+
+      // 1단계: 초대코드 확인 (.trim().toUpperCase() 정규화)
+      const inviteForm = document.getElementById('invite-verify-form');
+      if (inviteForm) {
+        inviteForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('invite-code-input');
+          const errEl = document.getElementById('invite-error');
+          const code = input ? input.value.trim().toUpperCase() : '';
+
+          let role = null;
+          if (code === INVITE_CODES.BETA) {
+            role = 'staff';
+            const used = Number(state.inviteUsage[INVITE_CODES.BETA]) || 0;
+            if (used >= BETA_MAX_USES) {
+              if (errEl) {
+                errEl.textContent = `해당 초대코드(${code})의 베타 정원(${BETA_MAX_USES}명)이 모두 소진되었습니다.`;
+                errEl.classList.remove('hidden');
+              }
+              return;
+            }
+          } else if (code === INVITE_CODES.ADMIN) {
+            role = 'admin';
+          } else {
+            if (errEl) {
+              errEl.textContent = '유효하지 않은 초대코드입니다.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+
+          verifiedInvite = { code, role };
+          if (errEl) errEl.classList.add('hidden');
+
+          const lbl = document.getElementById('verified-role-label');
+          if (lbl) lbl.textContent = roleLabel(role);
+
+          inviteForm.classList.add('hidden');
+          const signupForm = document.getElementById('signup-form');
+          if (signupForm) signupForm.classList.remove('hidden');
+          const uInput = document.getElementById('signup-username');
+          if (uInput) setTimeout(() => uInput.focus(), 50);
+        });
+      }
+
+      const btnResetInvite = document.getElementById('btn-reset-invite');
+      if (btnResetInvite) btnResetInvite.addEventListener('click', resetInviteStep);
+
+      // 2단계: 아이디/비밀번호만 입력해 계정 생성
+      const signupForm = document.getElementById('signup-form');
+      if (signupForm) {
+        signupForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!verifiedInvite) { resetInviteStep(); return; }
+
+          const uInput = document.getElementById('signup-username');
+          const pInput = document.getElementById('signup-password');
+          const errEl = document.getElementById('signup-error');
+
+          const username = uInput ? uInput.value.trim() : '';
+          const password = pInput ? pInput.value : '';
+
+          if (username.length < 2) {
+            if (errEl) { errEl.textContent = '아이디는 2자 이상 입력해주세요.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+          if (password.length < 4) {
+            if (errEl) { errEl.textContent = '비밀번호는 4자 이상 입력해주세요.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+
+          const exists = state.users.some(u => u.username.toLowerCase() === username.toLowerCase());
+          if (exists) {
+            if (errEl) { errEl.textContent = '이미 사용 중인 아이디입니다.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+
+          if (verifiedInvite.code === INVITE_CODES.BETA) {
+            const used = Number(state.inviteUsage[INVITE_CODES.BETA]) || 0;
+            if (used >= BETA_MAX_USES) {
+              if (errEl) { errEl.textContent = '초대코드 정원이 소진되었습니다.'; errEl.classList.remove('hidden'); }
+              return;
+            }
+          }
+
+          state.inviteUsage[verifiedInvite.code] = (Number(state.inviteUsage[verifiedInvite.code]) || 0) + 1;
+          state.users.push({ username, password, role: verifiedInvite.role });
+          state.currentUser = { username, role: verifiedInvite.role };
+          saveState();
+
+          closeAuthModal();
+          updateInviteQuotaUI();
+          showToast(`${username} (${roleLabel(verifiedInvite.role)}) 계정이 생성되고 로그인되었습니다.`, 'success');
+          render();
+        });
+      }
+
+      // 삭제 확인 모달
+      const btnConfirmCancel = document.getElementById('btn-confirm-cancel');
+      if (btnConfirmCancel) btnConfirmCancel.addEventListener('click', closeConfirmModal);
+
+      const btnConfirmOk = document.getElementById('btn-confirm-ok');
+      if (btnConfirmOk) btnConfirmOk.addEventListener('click', executePendingDelete);
+
+      const confirmModal = document.getElementById('confirm-modal');
+      if (confirmModal) {
+        confirmModal.addEventListener('click', (e) => {
+          if (e.target === confirmModal) closeConfirmModal();
+        });
+      }
+
+      // 사이드바 검색
+      const sbSearch = document.getElementById('sidebar-search');
+      if (sbSearch) {
+        sbSearch.addEventListener('input', (e) => {
+          state.sidebarSearch = e.target.value;
+          renderSidebar();
+        });
+      }
+
+      // 전역 클릭 이벤트 위임
+      document.body.addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-nav]');
+        if (navBtn) { e.preventDefault(); navigate(navBtn.getAttribute('data-nav')); return; }
+
+        const sbGradeBtn = e.target.closest('[data-sb-grade]');
+        if (sbGradeBtn) { state.sidebarGradeFilter = sbGradeBtn.getAttribute('data-sb-grade'); renderSidebar(); return; }
+
+        const listGradeBtn = e.target.closest('[data-list-grade]');
+        if (listGradeBtn) { state.listGradeFilter = listGradeBtn.getAttribute('data-list-grade'); render(); return; }
+
+        const filterGradeNavBtn = e.target.closest('[data-filter-grade-nav]');
+        if (filterGradeNavBtn) { state.listGradeFilter = filterGradeNavBtn.getAttribute('data-filter-grade-nav'); navigate('list'); return; }
+
+        const logGradeBtn = e.target.closest('[data-log-grade]');
+        if (logGradeBtn) { state.logGradeFilter = logGradeBtn.getAttribute('data-log-grade'); render(); return; }
+
+        const logFormGradeBtn = e.target.closest('[data-logform-grade]');
+        if (logFormGradeBtn) { state.logFormGradeFilter = logFormGradeBtn.getAttribute('data-logform-grade'); render(); return; }
+
+        const openAnomalyBtn = e.target.closest('[data-open-anomaly]');
+        if (openAnomalyBtn) { const id = openAnomalyBtn.getAttribute('data-open-anomaly'); if (id) navigate('detail', id); return; }
+
+        const editAnomalyBtn = e.target.closest('[data-edit-anomaly]');
+        if (editAnomalyBtn) { openAnomalyForm(editAnomalyBtn.getAttribute('data-edit-anomaly')); return; }
+
+        const newLogForBtn = e.target.closest('[data-new-log-for]');
+        if (newLogForBtn) { openLogForm(newLogForBtn.getAttribute('data-new-log-for')); return; }
+
+        const actionOpenLogBtn = e.target.closest('[data-action="open-log-form"]');
+        if (actionOpenLogBtn) { openLogForm(null); return; }
+
+        if (e.target.closest('#btn-cancel-anomaly-form')) {
+          if (state.editingAnomalyId) navigate('detail', state.editingAnomalyId);
+          else navigate('list');
+          return;
+        }
+
+        const delAnomalyBtn = e.target.closest('[data-delete-anomaly]');
+        if (delAnomalyBtn) {
+          if (currentRole() !== 'admin') return;
+          const id = delAnomalyBtn.getAttribute('data-delete-anomaly');
+          const name = getAnomalyName(id);
+          const linkedCount = getExplorationCount(id);
+          const msg = linkedCount > 0
+            ? `정말 [${name}] (${id}) 괴담 문서를 삭제하시겠습니까? 연결된 탐사기록 ${linkedCount}건도 함께 삭제됩니다.`
+            : `정말 [${name}] (${id}) 괴담 문서를 삭제하시겠습니까?`;
+          openConfirmModal('괴담 문서 삭제', msg, { type: 'anomaly', id });
+          return;
+        }
+
+        const delLogBtn = e.target.closest('[data-delete-log]');
+        if (delLogBtn) {
+          if (currentRole() !== 'admin') return;
+          const logId = delLogBtn.getAttribute('data-delete-log');
+          const target = state.logs.find(l => l.id === logId);
+          if (!target) return;
+          openConfirmModal('탐사기록 삭제', `[${target.title}] 탐사기록을 삭제하시겠습니까?`, { type: 'log', id: logId });
+          return;
+        }
+      });
+
+      // 동적 폼 이벤트 위임
+      const appView = document.getElementById('app-view');
+      if (appView) {
+        appView.addEventListener('input', (e) => {
+          const target = e.target;
+          if (target.id === 'list-search-input') {
+            state.listSearch = target.value;
+            const pos = target.selectionStart;
+            render();
+            const el = document.getElementById('list-search-input');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+          } else if (target.id === 'log-search-input') {
+            state.logSearch = target.value;
+            const pos = target.selectionStart;
+            render();
+            const el = document.getElementById('log-search-input');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+          } else if (target.id === 'logform-search-input') {
+            state.logFormSearch = target.value;
+            const pos = target.selectionStart;
+            render();
+            const el = document.getElementById('logform-search-input');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+          }
+        });
+
+        appView.addEventListener('change', (e) => {
+          const target = e.target;
+          if (target.id === 'form-grade') {
+            const newGrade = target.value;
+            const codeInput = document.getElementById('form-code');
+            if (codeInput) {
+              const val = codeInput.value.trim();
+              const match = val.match(/^Qterw-([SABCDEF])-(\d*)$/);
+              if (match) codeInput.value = `Qterw-${newGrade}-${match[2]}`;
+              else if (!val) codeInput.value = `Qterw-${newGrade}-`;
+            }
+          } else if (target.id === 'log-anomaly-select') {
+            state.selectedAnomalyId = target.value || null;
+            const preview = document.getElementById('log-preview-title');
+            if (preview) {
+              preview.textContent = state.selectedAnomalyId
+                ? `${getAnomalyName(state.selectedAnomalyId)}-${getExplorationCount(state.selectedAnomalyId) + 1}`
+                : '(괴담을 선택하세요)';
+            }
+          }
+        });
+
+        appView.addEventListener('submit', (e) => {
+          if (e.target.id === 'anomaly-form') {
+            e.preventDefault();
+            if (!state.currentUser) { openAuthModal('login'); return; }
+
+            const grade = document.getElementById('form-grade')?.value || 'B';
+            const codeRaw = document.getElementById('form-code')?.value || '';
+            const name = (document.getElementById('form-name')?.value || '').trim();
+            const monthRaw = (document.getElementById('form-month')?.value || '').trim();
+            const dayRaw = (document.getElementById('form-day')?.value || '').trim();
+            const entryCondition = (document.getElementById('form-entry')?.value || '').trim();
+            const features = (document.getElementById('form-features')?.value || '').trim();
+            const countermeasures = (document.getElementById('form-counter')?.value || '').trim();
+            const extraInfo = (document.getElementById('form-extra')?.value || '').trim();
+
+            const errBox = document.getElementById('anomaly-form-error');
+            const dateErr = document.getElementById('form-date-error');
+
+            const check = validateAnomalyCode(codeRaw, grade, state.editingAnomalyId);
+            if (!check.valid) {
+              if (errBox) { errBox.textContent = check.message; errBox.classList.remove('hidden'); }
+              return;
+            }
+            if (!name) {
+              if (errBox) { errBox.textContent = '괴담 이름을 입력해주세요.'; errBox.classList.remove('hidden'); }
+              return;
+            }
+            if (errBox) errBox.classList.add('hidden');
+
+            const m = parseInt(monthRaw, 10);
+            const d = parseInt(dayRaw, 10);
+            if (!/^\d{1,2}$/.test(monthRaw) || !/^\d{1,2}$/.test(dayRaw) || m < 1 || m > 12 || d < 1 || d > 31) {
+              if (dateErr) { dateErr.textContent = '월(01~12)과 일(01~31)을 올바른 숫자로 입력해주세요.'; dateErr.classList.remove('hidden'); }
+              return;
+            }
+            if (dateErr) dateErr.classList.add('hidden');
+
+            const formattedDate = `20OO-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+            if (state.editingAnomalyId) {
+              const oldId = state.editingAnomalyId;
+              const newId = check.code;
+              const idx = state.anomalies.findIndex(a => a.id === oldId);
+              if (idx !== -1) {
+                state.anomalies[idx] = { id: newId, name, grade, entryCondition, features, countermeasures, extraInfo, updatedAt: formattedDate };
+                // 식별코드나 괴담 이름이 바뀌면 연결된 탐사기록 제목도 갱신
+                state.logs.forEach(l => {
+                  if (l.anomalyId === oldId) {
+                    l.anomalyId = newId;
+                    const parts = String(l.title).split('-');
+                    const seq = parts[parts.length - 1];
+                    l.title = `${name}-${seq}`;
+                  }
+                });
+              }
+              state.editingAnomalyId = null;
+              saveState();
+              showToast(`[${name}] (${newId}) 문서가 수정되었습니다.`, 'success');
+              navigate('detail', newId);
+            } else {
+              const newDoc = { id: check.code, name, grade, entryCondition, features, countermeasures, extraInfo, updatedAt: formattedDate };
+              state.anomalies.push(newDoc);
+              saveState();
+              showToast(`[${name}] (${newDoc.id}) 괴담이 등록되었습니다.`, 'success');
+              navigate('detail', newDoc.id);
+            }
+          }
+
+          if (e.target.id === 'log-form') {
+            e.preventDefault();
+            if (!state.currentUser) { openAuthModal('login'); return; }
+
+            const anomalyId = document.getElementById('log-anomaly-select')?.value || '';
+            const monthRaw = (document.getElementById('log-month')?.value || '').trim();
+            const dayRaw = (document.getElementById('log-day')?.value || '').trim();
+            const participants = (document.getElementById('log-participants')?.value || '').trim();
+            const result = (document.getElementById('log-result')?.value || '').trim();
+            const notes = (document.getElementById('log-notes')?.value || '').trim();
+            const dateErr = document.getElementById('log-date-error');
+
+            if (!anomalyId) { showToast('탐사한 괴담을 선택해주세요.', 'error'); return; }
+
+            const m = parseInt(monthRaw, 10);
+            const d = parseInt(dayRaw, 10);
+            if (!/^\d{1,2}$/.test(monthRaw) || !/^\d{1,2}$/.test(dayRaw) || m < 1 || m > 12 || d < 1 || d > 31) {
+              if (dateErr) { dateErr.textContent = '월(01~12)과 일(01~31)을 올바른 숫자로 입력해주세요.'; dateErr.classList.remove('hidden'); }
+              return;
+            }
+            if (dateErr) dateErr.classList.add('hidden');
+
+            const entryDate = `20OO-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const anomalyName = getAnomalyName(anomalyId);
+            const nextCount = getExplorationCount(anomalyId) + 1;
+            const generatedTitle = `${anomalyName}-${nextCount}`;
+
+            state.logs.push({
+              id: 'log-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+              title: generatedTitle,
+              anomalyId,
+              entryDate,
+              participants,
+              result,
+              notes
+            });
+            saveState();
+            showToast(`탐사기록 [${generatedTitle}]이 저장되었습니다.`, 'success');
+            navigate('detail', anomalyId);
+          }
+        });
+      }
+
+      loadState();
+      updateInviteQuotaUI();
+      render();
+    });
+  </script>
+</body>
+</html>
+```
